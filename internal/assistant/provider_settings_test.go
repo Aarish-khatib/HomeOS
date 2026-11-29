@@ -91,8 +91,8 @@ func TestValidateProviderCredentials(t *testing.T) {
 		{"private literal", ProviderCredentials{BaseURL: "https://10.0.0.2/v1", Model: "model", APIKey: "test-key"}},
 		{"link local literal", ProviderCredentials{BaseURL: "https://169.254.169.254/v1", Model: "model", APIKey: "test-key"}},
 		{"invalid model", ProviderCredentials{BaseURL: "https://api.example.com/v1", Model: "../model", APIKey: "test-key"}},
-		{"empty key", ProviderCredentials{BaseURL: "https://api.example.com/v1", Model: "model", APIKey: "test-key"}},
-		{"space in key", ProviderCredentials{BaseURL: "https://api.example.com/v1", Model: "model", APIKey: "test-key"}},
+		{"empty key", ProviderCredentials{BaseURL: "https://api.example.com/v1", Model: "model", APIKey: ""}},
+		{"space in key", ProviderCredentials{BaseURL: "https://api.example.com/v1", Model: "model", APIKey: "test key"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := ValidateProviderCredentials(test.credentials); err == nil {
