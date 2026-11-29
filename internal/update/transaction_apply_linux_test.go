@@ -620,7 +620,7 @@ func (exitOnComposeUpExecutor) Run(_ context.Context, _, _ string, args ...strin
 func newApplyHarness(t *testing.T, failTargetHealth bool) (Manager, *store.Store, *fakeUpdateBackups, *fakeApplyExecutor, store.AppUpdateTransaction) {
 	t.Helper()
 	if os.Geteuid() != 0 {
-			t.Skip("app update transaction integration requires root-owned journal paths")
+		t.Skip("app update transaction integration requires root-owned journal paths")
 	}
 	root, err := os.MkdirTemp("/root", "homeos-update-apply-")
 	if err != nil {
