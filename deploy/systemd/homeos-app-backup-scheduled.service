@@ -1,0 +1,47 @@
+[Unit]
+Description=Create scheduled encrypted backups of stopped HomeOS apps
+ConditionPathExists=/etc/homeos/backup-schedule.json
+Requires=docker.service
+After=docker.service
+RequiresMountsFor=/mnt/homeos-backups
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+SupplementaryGroups=homeos-backup-read
+ExecStart=/usr/lib/homeos/homeos-app-backup-scheduler
+ExecStopPost=/usr/lib/homeos/homeos-app-backup-scheduler --recover-services
+EnvironmentFile=-/etc/homeos/homeos.env
+Environment=HOMEOS_STATE_DIR=/var/lib/homeos
+Environment=HOMEOS_DATABASE_PATH=/var/lib/homeos/homeos.db
+Environment=HOMEOS_PROJECT_ROOT=/var/lib/homeos-projects
+Environment=HOMEOS_COMPOSE_BINARY=/usr/bin/docker
+Environment=DOCKER_CONFIG=/etc/homeos/docker-cli
+UMask=0077
+TimeoutStartSec=12h
+TimeoutStopSec=2min
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=all
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/mnt/homeos-backups /var/lib/homeos-app-backup /var/lib/homeos-projects /run
+
+[Install]
+WantedBy=multi-user.target

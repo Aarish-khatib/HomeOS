@@ -1,0 +1,49 @@
+[Unit]
+Description=HomeOS diagnostic-only Minecraft runner
+After=network-online.target homeos-host.service
+Wants=network-online.target homeos-host.service
+ConditionPathIsDirectory=/var/lib/homeos-minecraft-runner
+ConditionPathExists=/var/lib/homeos-minecraft-runner/identity.json
+
+[Service]
+Type=simple
+User=homeos-minecraft-runner
+Group=homeos-minecraft-runner
+EnvironmentFile=-/etc/homeos/homeos-minecraft-runner.env
+ExecStart=/usr/lib/homeos/homeos-minecraft-runner run --state-dir /var/lib/homeos-minecraft-runner
+Restart=on-failure
+RestartSec=15s
+UMask=0077
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryMax=128M
+TasksMax=32
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=/run/homeos /run/minecraft-server-kit-control /run/docker.sock /var/run/docker.sock
+ReadOnlyPaths=/var/lib/homeos-minecraft-runner
+ReadWritePaths=/run/homeos-minecraft-runner-stop /var/lib/homeos-minecraft-runner/transfers
+
+[Install]
+WantedBy=multi-user.target

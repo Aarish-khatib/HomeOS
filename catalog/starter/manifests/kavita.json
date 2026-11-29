@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "appId": "kavita",
+  "publisher": "Kavita Project community integration",
+  "source": "https://github.com/Kareadita/Kavita",
+  "version": "0.9.1.4",
+  "license": "GPL-3.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "storage-init",
+      "image": "docker.io/jvmilazz0/kavita@sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a",
+      "entrypoint": ["/bin/sh", "-ec"],
+      "command": ["chown 1000:1000 /kavita/config && exec sleep 2147483647"],
+      "user": "0:0",
+      "capabilities": ["CHOWN"],
+      "healthCheck": {
+        "command": ["sh", "-ec", "test \"$(stat -c '%u:%g' /kavita/config)\" = '1000:1000'"],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 3,
+        "retries": 3,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {"name": "config", "containerPath": "/kavita/config"}
+      ],
+      "networks": ["app"],
+      "resources": {
+        "idleMemoryMiB": 0,
+        "expectedMemoryMiB": 16,
+        "maxMemoryMiB": 64,
+        "expectedDiskMiB": 0,
+        "maxDiskMiB": 1,
+        "cpuCores": 0.1
+      }
+    },
+    {
+      "name": "kavita",
+      "image": "docker.io/jvmilazz0/kavita@sha256:31181a32f0dda73cae68721867028a7253d57881b58bea5754cd9e578e75421a",
+      "user": "1000:1000",
+      "dependsOn": [
+        {"service": "storage-init", "condition": "service_healthy"}
+      ],
+      "tmpfsProfiles": ["kavita-preserve-tmp"],
+      "healthCheck": {
+        "command": ["curl", "-fsS", "http://127.0.0.1:5000/api/health"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 60
+      },
+      "ports": [
+        {"containerPort": 5000, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "config", "containerPath": "/kavita/config"}
+      ],
+      "sharedStorage": [
+        {
+          "name": "media",
+          "containerPath": "/library",
+          "sourceApp": "syncthing-files",
+          "sourceExport": "media",
+          "sourceVolume": "data",
+          "sourceSubpath": "Sync"
+        }
+      ],
+      "networks": ["app"],
+      "environment": [
+        {"name": "TMPDIR", "value": "/tmp/kavita-tmp"}
+      ],
+      "resources": {
+        "idleMemoryMiB": 128,
+        "expectedMemoryMiB": 512,
+        "maxMemoryMiB": 1024,
+        "expectedDiskMiB": 256,
+        "maxDiskMiB": 8192,
+        "cpuCores": 1
+      }
+    }
+  ],
+  "dependencies": ["syncthing-files"],
+  "resources": {
+    "idleMemoryMiB": 128,
+    "expectedMemoryMiB": 528,
+    "maxMemoryMiB": 1088,
+    "expectedDiskMiB": 256,
+    "maxDiskMiB": 8193,
+    "cpuCores": 1.1
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "reader-library-state",
+      "class": "account",
+      "description": "Kavita's database, household reader accounts, library definitions, settings, and reading-progress state in the config volume.",
+      "purpose": "Manage authenticated household reading and the local index of shared books and comics.",
+      "locations": [{"kind": "managed-volume", "service": "kavita", "volume": "config"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ]
+}

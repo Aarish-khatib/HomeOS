@@ -1,0 +1,45 @@
+# Go build and test output
+*.test
+coverage.out
+coverage.html
+/appegress.test
+/homeos-app-backup
+/homeos-owner-recovery
+/homeos-app-update
+/homeos-catalog-import
+
+# HomeOS packages and local build workspaces
+/dist/
+/work/
+# Debian package staging root created by the local package build.
+//
+**/node_modules/
+/minecraft/client-engine/
+/*.deb
+/*.deb.sha256
+
+# Python test helpers and local state
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Local credentials and signing material; keep example files trackable.
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+secrets/
+private/
+*.log

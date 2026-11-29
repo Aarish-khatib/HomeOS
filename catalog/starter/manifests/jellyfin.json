@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "appId": "jellyfin",
+  "publisher": "HomeOS Project community integration",
+  "source": "https://github.com/jellyfin/jellyfin",
+  "version": "12.4.0",
+  "license": "GPL-2.0-or-later",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "jellyfin",
+      "image": "jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+      "healthCheck": {
+        "command": ["curl", "--noproxy", "localhost", "-Lk", "-fsS", "http://localhost:8096/health"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 30,
+        "retries": 3,
+        "startPeriodSeconds": 60
+      },
+      "ports": [
+        {"containerPort": 8096, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "config", "containerPath": "/config"},
+        {"name": "cache", "containerPath": "/cache"}
+      ],
+      "sharedStorage": [
+        {
+          "name": "media",
+          "containerPath": "/data/media",
+          "sourceApp": "syncthing-files",
+          "sourceExport": "media",
+          "sourceVolume": "data",
+          "sourceSubpath": "Sync"
+        }
+      ],
+      "networks": ["app", "internet"],
+      "resources": {
+        "idleMemoryMiB": 256,
+        "expectedMemoryMiB": 768,
+        "maxMemoryMiB": 1536,
+        "expectedDiskMiB": 2048,
+        "maxDiskMiB": 32768,
+        "cpuCores": 2
+      }
+    }
+  ],
+  "dependencies": ["syncthing-files"],
+  "resources": {
+    "idleMemoryMiB": 256,
+    "expectedMemoryMiB": 768,
+    "maxMemoryMiB": 1536,
+    "expectedDiskMiB": 2048,
+    "maxDiskMiB": 32768,
+    "cpuCores": 2
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "server-state",
+      "class": "account",
+      "description": "Jellyfin server configuration, user and session state, library database, and associated metadata under the config volume.",
+      "purpose": "Configure the media server and maintain household library and account state.",
+      "locations": [{"kind": "managed-volume", "service": "jellyfin", "volume": "config"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "generated-cache",
+      "class": "derived",
+      "description": "Rebuildable media-server cache stored in the separate cache volume.",
+      "purpose": "Accelerate media library access and playback preparation.",
+      "locations": [{"kind": "managed-volume", "service": "jellyfin", "volume": "cache"}],
+      "sensitivity": "ordinary",
+      "retention": "service-managed",
+      "export": "unsupported",
+      "deletion": "manual"
+    }
+  ]
+}

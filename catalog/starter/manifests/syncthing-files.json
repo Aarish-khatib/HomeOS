@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "appId": "syncthing-files",
+  "publisher": "HomeOS Project community integration",
+  "source": "https://github.com/gtsteffaniak/filebrowser",
+  "version": "1.0.0",
+  "license": "MPL-2.0 AND Apache-2.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "syncthing",
+      "image": "syncthing/syncthing@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546",
+      "capabilities": ["CHOWN", "KILL", "SETGID", "SETUID"],
+      "healthCheck": {
+        "command": ["curl", "-fkLsS", "-m", "2", "127.0.0.1:8384/rest/noauth/health"],
+        "intervalSeconds": 60,
+        "timeoutSeconds": 10,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "ports": [
+        {"containerPort": 8384, "hostPort": 8384, "protocol": "tcp", "exposure": "loopback"},
+        {"containerPort": 22000, "hostPort": 22000, "protocol": "tcp", "exposure": "lan"},
+        {"containerPort": 22000, "hostPort": 22000, "protocol": "udp", "exposure": "lan"}
+      ],
+      "storage": [
+        {"name": "data", "containerPath": "/var/syncthing"}
+      ],
+      "networks": ["app", "lan", "internet"],
+      "resources": {"idleMemoryMiB": 96, "expectedMemoryMiB": 256, "maxMemoryMiB": 512, "expectedDiskMiB": 1024, "maxDiskMiB": 32768, "cpuCores": 1}
+    },
+    {
+      "name": "folder-setup",
+      "image": "syncthing/syncthing@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546",
+      "user": "1000:1000",
+      "entrypoint": ["/bin/sh", "-ec"],
+      "command": ["key=\"$(sed -n 's:.*<apikey>\\([^<]*\\)</apikey>.*:\\1:p' /var/syncthing/config/config.xml)\"\ntest -n \"$key\"\nsyncthing_cli() { STGUIADDRESS=http://syncthing:8384 STGUIAPIKEY=\"$key\" syncthing cli \"$@\"; }\nif current=\"$(syncthing_cli config folders homeos-sync dump-json 2>/dev/null)\"; then\n  printf '%s\\n' \"$current\" | grep -F '\"path\": \"/var/syncthing/Sync\"' >/dev/null || { echo 'configured Syncthing folder path does not match HomeOS storage'; exit 1; }\nelse\n  syncthing_cli config folders add --id homeos-sync --label 'Home Files' --path /var/syncthing/Sync\nfi\n: > /tmp/homeos-syncthing-folder-ready\nexec sleep 2147483647"],
+      "healthCheck": {
+        "command": ["sh", "-ec", "test -f /tmp/homeos-syncthing-folder-ready"],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 3,
+        "retries": 10,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {"name": "data", "containerPath": "/var/syncthing", "readOnly": true}
+      ],
+      "dependsOn": [
+        {"service": "syncthing", "condition": "service_healthy"}
+      ],
+      "networks": ["app"],
+      "resources": {"idleMemoryMiB": 0, "expectedMemoryMiB": 16, "maxMemoryMiB": 64, "expectedDiskMiB": 0, "maxDiskMiB": 1, "cpuCores": 0.1}
+    },
+    {
+      "name": "filebrowser",
+      "image": "gtstef/filebrowser@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae",
+      "command": ["-c", "/home/filebrowser/config.yaml"],
+      "healthCheck": {
+        "command": ["curl", "-f", "http://127.0.0.1:80/health"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 3,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "ports": [
+        {"containerPort": 80, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "data", "containerPath": "/srv", "subpath": "Sync"},
+        {"name": "filebrowser-state", "containerPath": "/home/filebrowser/data"}
+      ],
+      "dependsOn": [
+        {"service": "folder-setup", "condition": "service_healthy"}
+      ],
+      "networks": ["app"],
+      "configFiles": [
+        {
+          "name": "config",
+          "containerPath": "/home/filebrowser/config.yaml",
+          "content": "http:\n  port: 80\n  disableWebDAV: true\nserver:\n  cacheDir: /home/filebrowser/data/cache\n  database:\n    path: /home/filebrowser/data/database.sqlite\n  sources:\n    - name: Home Files\n      path: /srv\n      config:\n        defaultEnabled: true\n        defaultUserScope: /\n        createUserDir: false\n        private: true\n        readOnly: false\n        defaultPermissions:\n          view: true\n          download: true\n          modify: true\n          delete: true\n          create: true\n          configured: true\nauth:\n  methods:\n    password:\n      enabled: false\n      signup: false\n    proxy:\n      enabled: true\n      header: X-HomeOS-User\n"
+        }
+      ],
+      "homeOSIdentity": true,
+      "resources": {"idleMemoryMiB": 64, "expectedMemoryMiB": 160, "maxMemoryMiB": 512, "expectedDiskMiB": 256, "maxDiskMiB": 2048, "cpuCores": 1}
+    }
+  ],
+  "resources": {"idleMemoryMiB": 160, "expectedMemoryMiB": 432, "maxMemoryMiB": 1280, "expectedDiskMiB": 1280, "maxDiskMiB": 34817, "cpuCores": 2.1},
+  "volumeExports": [
+    {"name": "media", "volume": "data", "subpath": "Sync"}
+  ],
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "synced-files",
+      "class": "content",
+      "description": "Files in Syncthing's synchronized folders, including the exact Sync subfolder exposed as the media export.",
+      "purpose": "Synchronize and share household files with configured devices and dependent HomeOS apps.",
+      "locations": [{"kind": "managed-volume", "service": "syncthing", "volume": "data"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "device-identity",
+      "class": "configuration",
+      "description": "Syncthing configuration and cryptographic device identity material.",
+      "purpose": "Configure synchronization and authenticate this Syncthing device to peers.",
+      "locations": [{"kind": "managed-volume", "service": "syncthing", "volume": "data"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "file-browser-state",
+      "class": "operational",
+      "description": "File Browser database and cache persisted in its private state volume.",
+      "purpose": "Maintain File Browser's local browsing metadata and generated cache.",
+      "locations": [{"kind": "managed-volume", "service": "filebrowser", "volume": "filebrowser-state"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "unspecified",
+      "deletion": "manual"
+    }
+  ]
+}

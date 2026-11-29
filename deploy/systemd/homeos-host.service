@@ -1,0 +1,48 @@
+[Unit]
+Description=HomeOS restricted host helper
+After=docker.service homeos-app-egress.service
+Requires=docker.service homeos-app-egress.service
+
+[Service]
+Type=simple
+User=root
+Group=homeos
+SupplementaryGroups=homeos-minecraft-control homeos-app-egress-control homeos-minecraft-runner
+EnvironmentFile=-/etc/homeos/homeos-host.env
+Environment=HOMEOS_STATE_DIR=/var/lib/homeos
+Environment=HOMEOS_PROJECT_ROOT=/var/lib/homeos-projects
+Environment=HOMEOS_SOCKET_PATH=/run/homeos/host.sock
+Environment=HOMEOS_COMPOSE_BINARY=/usr/bin/docker
+Environment=DOCKER_CONFIG=/etc/homeos/docker-cli
+Environment=HOMEOS_LOG_LEVEL=info
+ExecStartPre=+/usr/lib/homeos/homeos-db-backup --mode recover-live
+ExecStart=/usr/lib/homeos/homeos-host
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+RuntimeDirectory=homeos homeos-minecraft-runner-stop
+RuntimeDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=all
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/homeos-projects /var/lib/homeos-app-secrets /var/lib/homeos-app-backup /mnt/homeos-backups /run/homeos /run/homeos-minecraft-runner-stop /run/minecraft-server-kit-runner-control
+
+[Install]
+WantedBy=multi-user.target

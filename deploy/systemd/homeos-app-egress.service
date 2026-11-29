@@ -1,0 +1,47 @@
+[Unit]
+Description=HomeOS app network egress policy
+Before=docker.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=homeos-app-egress-control
+Environment=HOMEOS_APP_EGRESS_SOCKET=/run/homeos-app-egress/control.sock
+Environment=HOMEOS_APP_EGRESS_REGISTRY=/var/lib/homeos-app-egress/registry.json
+Environment=HOMEOS_APP_EGRESS_NFT=/usr/sbin/nft
+Environment=HOMEOS_APP_EGRESS_DOCKER_CONFIG=/etc/docker/daemon.json
+ExecStart=/usr/lib/homeos/homeos-app-egress
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+RuntimeDirectory=homeos-app-egress
+RuntimeDirectoryMode=0750
+StateDirectory=homeos-app-egress
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=all
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/homeos-app-egress /run/homeos-app-egress
+
+[Install]
+WantedBy=multi-user.target

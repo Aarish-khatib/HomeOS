@@ -1,0 +1,46 @@
+[Unit]
+Description=Stage a Minecraft target candidate for transfer %i
+After=network-online.target
+Wants=network-online.target
+Documentation=file:/usr/share/doc/homeos/MINECRAFT.md
+ConditionPathIsDirectory=/var/lib/homeos-minecraft-runner
+ConditionPathExists=/var/lib/homeos-minecraft-runner/identity.json
+
+[Service]
+Type=oneshot
+User=homeos-minecraft-runner
+Group=homeos-minecraft-runner
+SupplementaryGroups=homeos-minecraft-runner-control
+ExecStart=/usr/lib/homeos/homeos-minecraft-runner stage-target-candidate --transfer-id %i --state-dir /var/lib/homeos-minecraft-runner
+TimeoutStartSec=6h
+UMask=0077
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryMax=128M
+TasksMax=16
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=/run/homeos /run/minecraft-server-kit-control /run/docker.sock /var/run/docker.sock
+ReadOnlyPaths=/var/lib/homeos-minecraft-runner
+ReadWritePaths=/var/lib/homeos-minecraft-runner/transfers

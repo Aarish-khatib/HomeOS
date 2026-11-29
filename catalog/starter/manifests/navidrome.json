@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "appId": "navidrome",
+  "publisher": "Navidrome Project community integration",
+  "source": "https://github.com/navidrome/navidrome",
+  "version": "0.64.2",
+  "license": "GPL-3.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "data-setup",
+      "image": "ghcr.io/navidrome/navidrome@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+      "entrypoint": ["/bin/sh", "-ec"],
+      "command": ["chown 1000:1000 /data && exec sleep 2147483647"],
+      "user": "0:0",
+      "capabilities": ["CHOWN"],
+      "healthCheck": {
+        "command": ["sh", "-ec", "test \"$(stat -c '%u:%g' /data)\" = '1000:1000'"],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 3,
+        "retries": 3,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {"name": "data", "containerPath": "/data"}
+      ],
+      "networks": ["app"],
+      "resources": {
+        "idleMemoryMiB": 0,
+        "expectedMemoryMiB": 16,
+        "maxMemoryMiB": 64,
+        "expectedDiskMiB": 0,
+        "maxDiskMiB": 1,
+        "cpuCores": 0.1
+      }
+    },
+    {
+      "name": "navidrome",
+      "image": "ghcr.io/navidrome/navidrome@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+      "user": "1000:1000",
+      "dependsOn": [
+        {"service": "data-setup", "condition": "service_healthy"}
+      ],
+      "healthCheck": {
+        "command": ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4533/ping"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "ports": [
+        {"containerPort": 4533, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "data", "containerPath": "/data"}
+      ],
+      "sharedStorage": [
+        {
+          "name": "media",
+          "containerPath": "/music",
+          "sourceApp": "syncthing-files",
+          "sourceExport": "media",
+          "sourceVolume": "data",
+          "sourceSubpath": "Sync"
+        }
+      ],
+      "networks": ["app"],
+      "environment": [
+        {"name": "ND_ENABLEINSIGHTCOLLECTOR", "value": "false"}
+      ],
+      "resources": {
+        "idleMemoryMiB": 96,
+        "expectedMemoryMiB": 192,
+        "maxMemoryMiB": 768,
+        "expectedDiskMiB": 64,
+        "maxDiskMiB": 2048,
+        "cpuCores": 1
+      }
+    }
+  ],
+  "dependencies": ["syncthing-files"],
+  "resources": {
+    "idleMemoryMiB": 96,
+    "expectedMemoryMiB": 208,
+    "maxMemoryMiB": 832,
+    "expectedDiskMiB": 64,
+    "maxDiskMiB": 2049,
+    "cpuCores": 1.1
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "music-library-state",
+      "class": "content",
+      "description": "Music library index, listener accounts, preferences, playlists, and play history stored by Navidrome.",
+      "purpose": "Index shared music and maintain household listening state.",
+      "locations": [{"kind": "managed-volume", "service": "navidrome", "volume": "data"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ]
+}

@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "appId": "paperless-ngx",
+  "publisher": "Paperless-ngx Project community integration",
+  "source": "https://github.com/paperless-ngx/paperless-ngx",
+  "version": "3.5.0",
+  "license": "GPL-3.0-only",
+  "architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "services": [
+    {
+      "name": "db",
+      "image": "postgres@sha256:e754b839f447639b7004895f4d8a4bfcb4e9dbe3a1bc035f27f646562a16fd61",
+      "user": "999:999",
+      "healthCheck": {
+        "command": [
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "paperless",
+          "-d",
+          "paperless"
+        ],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 5,
+        "retries": 10,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {
+          "name": "database",
+          "containerPath": "/var/lib/postgresql"
+        }
+      ],
+      "networks": [
+        "app"
+      ],
+      "secrets": [
+        "database-password"
+      ],
+      "tmpfsProfiles": [
+        "postgresql-socket"
+      ],
+      "environment": [
+        {
+          "name": "POSTGRES_DB",
+          "value": "paperless"
+        },
+        {
+          "name": "POSTGRES_USER",
+          "value": "paperless"
+        },
+        {
+          "name": "POSTGRES_PASSWORD_FILE",
+          "value": "/run/secrets/database-password"
+        },
+        {
+          "name": "PGDATA",
+          "value": "/var/lib/postgresql/18/docker"
+        }
+      ],
+      "resources": {
+        "idleMemoryMiB": 64,
+        "expectedMemoryMiB": 256,
+        "maxMemoryMiB": 1024,
+        "expectedDiskMiB": 256,
+        "maxDiskMiB": 32768,
+        "cpuCores": 1
+      }
+    },
+    {
+      "name": "broker",
+      "image": "valkey/valkey@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882",
+      "user": "999:1000",
+      "healthCheck": {
+        "command": [
+          "valkey-cli",
+          "ping"
+        ],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 3,
+        "retries": 10,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {
+          "name": "broker-data",
+          "containerPath": "/data"
+        }
+      ],
+      "networks": [
+        "app"
+      ],
+      "resources": {
+        "idleMemoryMiB": 32,
+        "expectedMemoryMiB": 64,
+        "maxMemoryMiB": 256,
+        "expectedDiskMiB": 16,
+        "maxDiskMiB": 1024,
+        "cpuCores": 0.25
+      }
+    },
+    {
+      "name": "webserver",
+      "image": "ghcr.io/paperless-ngx/paperless-ngx@sha256:8c1e2c4e0abb50576c7a09f062ed581e2d955e298a302e1e196a35338639005e",
+      "user": "1000:1000",
+      "noInit": true,
+      "dependsOn": [
+        {
+          "service": "db",
+          "condition": "service_healthy"
+        },
+        {
+          "service": "broker",
+          "condition": "service_healthy"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "curl",
+          "-fs",
+          "-S",
+          "-L",
+          "--max-time",
+          "2",
+          "http://localhost:8000"
+        ],
+        "intervalSeconds": 10,
+        "timeoutSeconds": 5,
+        "retries": 10,
+        "startPeriodSeconds": 0
+      },
+      "ports": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp",
+          "exposure": "loopback",
+          "web": true
+        }
+      ],
+      "storage": [
+        {
+          "name": "data",
+          "containerPath": "/usr/src/paperless/data"
+        },
+        {
+          "name": "media",
+          "containerPath": "/usr/src/paperless/media"
+        },
+        {
+          "name": "consume",
+          "containerPath": "/usr/src/paperless/consume"
+        },
+        {
+          "name": "export",
+          "containerPath": "/usr/src/paperless/export"
+        }
+      ],
+      "networks": [
+        "app"
+      ],
+      "secrets": [
+        "database-password",
+        "secret-key"
+      ],
+      "tmpfsProfiles": [
+        "paperless-s6-run"
+      ],
+      "environment": [
+        {
+          "value": "postgresql",
+          "name": "PAPERLESS_DBENGINE"
+        },
+        {
+          "name": "PAPERLESS_DBHOST",
+          "value": "db"
+        },
+        {
+          "name": "PAPERLESS_DBNAME",
+          "value": "paperless"
+        },
+        {
+          "name": "PAPERLESS_DBUSER",
+          "value": "paperless"
+        },
+        {
+          "name": "PAPERLESS_DBPASS_FILE",
+          "value": "/run/secrets/database-password"
+        },
+        {
+          "name": "PAPERLESS_SECRET_KEY_FILE",
+          "value": "/run/secrets/secret-key"
+        },
+        {
+          "name": "PAPERLESS_REDIS",
+          "value": "redis://broker:6379"
+        },
+        {
+          "name": "PAPERLESS_SCRATCH_DIR",
+          "value": "/usr/src/paperless/data/scratch"
+        },
+        {
+          "name": "S6_READ_ONLY_ROOT",
+          "value": "1"
+        }
+      ],
+      "resources": {
+        "idleMemoryMiB": 128,
+        "expectedMemoryMiB": 768,
+        "maxMemoryMiB": 3072,
+        "expectedDiskMiB": 256,
+        "maxDiskMiB": 32768,
+        "cpuCores": 2
+      }
+    }
+  ],
+  "resources": {
+    "idleMemoryMiB": 224,
+    "expectedMemoryMiB": 1088,
+    "maxMemoryMiB": 4352,
+    "expectedDiskMiB": 528,
+    "maxDiskMiB": 66560,
+    "cpuCores": 3.25
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "documents",
+      "class": "content",
+      "description": "Original household documents and derived OCR text and indexes.",
+      "purpose": "Private searchable document archive.",
+      "locations": [
+        {
+          "kind": "managed-volume",
+          "service": "webserver",
+          "volume": "data"
+        },
+        {
+          "kind": "managed-volume",
+          "service": "webserver",
+          "volume": "media"
+        },
+        {
+          "kind": "managed-volume",
+          "service": "webserver",
+          "volume": "consume"
+        },
+        {
+          "kind": "managed-volume",
+          "service": "webserver",
+          "volume": "export"
+        }
+      ],
+      "sensitivity": "sensitive",
+      "retention": "owner-configurable",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "database",
+      "class": "derived",
+      "description": "PostgreSQL application records and search metadata.",
+      "purpose": "Paperless indexing and account data.",
+      "locations": [
+        {
+          "kind": "managed-volume",
+          "service": "db",
+          "volume": "database"
+        }
+      ],
+      "sensitivity": "sensitive",
+      "retention": "service-managed",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "broker-state",
+      "class": "derived",
+      "description": "Redis or Valkey broker state used for Paperless background task coordination.",
+      "purpose": "Coordinate asynchronous document processing jobs between Paperless services.",
+      "locations": [
+        {
+          "kind": "managed-volume",
+          "service": "broker",
+          "volume": "broker-data"
+        }
+      ],
+      "sensitivity": "sensitive",
+      "retention": "service-managed",
+      "export": "unsupported",
+      "deletion": "manual"
+    },
+    {
+      "id": "credentials",
+      "class": "configuration",
+      "description": "Database password and stable Paperless signing key.",
+      "purpose": "Database access and authenticated session security.",
+      "locations": [
+        {
+          "kind": "app-secret",
+          "service": "db",
+          "secret": "database-password"
+        },
+        {
+          "kind": "app-secret",
+          "service": "webserver",
+          "secret": "database-password"
+        },
+        {
+          "kind": "app-secret",
+          "service": "webserver",
+          "secret": "secret-key"
+        }
+      ],
+      "sensitivity": "secret",
+      "retention": "service-managed",
+      "export": "unsupported",
+      "deletion": "manual"
+    }
+  ]
+}

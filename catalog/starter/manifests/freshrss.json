@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "appId": "freshrss",
+  "publisher": "FreshRSS Project",
+  "source": "https://github.com/FreshRSS/FreshRSS",
+  "version": "1.30.4",
+  "license": "AGPL-3.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "freshrss",
+      "image": "ghcr.io/freshrss/freshrss@sha256:af44385229541bee24aa9148d0ff8f3b40e095373c63a2c0f74e09a27d3c59df",
+      "entrypoint": [
+        "/bin/bash",
+        "-ec",
+        "chown 33:33 /data && mkdir -p /tmp/apache2 && chown 33:33 /tmp/apache2 && exec setpriv --reuid=33 --regid=33 --clear-groups --inh-caps=+net_bind_service --ambient-caps=+net_bind_service -- /bin/bash -ec '. /etc/apache2/envvars; export APACHE_RUN_DIR=/tmp/apache2 APACHE_PID_FILE=/tmp/apache2/apache2.pid APACHE_LOCK_DIR=/tmp/apache2 APACHE_LOG_DIR=/tmp; php -f ./cli/prepare.php >/dev/null; exec apache2 -D FOREGROUND -c \"ErrorLog /tmp/apache-error.log\"'"
+      ],
+      "user": "33:33",
+      "startupUser": "0:0",
+      "capabilities": ["CHOWN", "SETGID", "SETUID", "NET_BIND_SERVICE"],
+      "healthCheck": {
+        "command": ["setpriv", "--reuid=33", "--regid=33", "--clear-groups", "--inh-caps=-all", "--ambient-caps=-all", "--", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 10,
+        "retries": 5,
+        "startPeriodSeconds": 30
+      },
+      "ports": [{"containerPort": 80, "protocol": "tcp", "exposure": "loopback", "web": true}],
+      "storage": [{"name": "data", "containerPath": "/data"}],
+      "networks": ["app", "internet"],
+      "environment": [
+        {"name": "DATA_PATH", "value": "/data"},
+        {"name": "TZ", "value": "UTC"}
+      ],
+      "resources": {"idleMemoryMiB": 64, "expectedMemoryMiB": 128, "maxMemoryMiB": 512, "expectedDiskMiB": 64, "maxDiskMiB": 4096, "cpuCores": 0.5}
+    },
+    {
+      "name": "refresh",
+      "image": "ghcr.io/freshrss/freshrss@sha256:af44385229541bee24aa9148d0ff8f3b40e095373c63a2c0f74e09a27d3c59df",
+      "entrypoint": ["/bin/bash", "-ec"],
+      "command": ["while :; do sleep 1800; php -f ./app/actualize_script.php >/dev/null 2>&1; done"],
+      "user": "33:33",
+      "dependsOn": [{"service": "freshrss", "condition": "service_healthy"}],
+      "healthCheck": {
+        "command": ["php", "-r", "exit(is_dir('/data') && is_writable('/data') ? 0 : 1);"],
+        "intervalSeconds": 60,
+        "timeoutSeconds": 10,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "storage": [{"name": "data", "containerPath": "/data"}],
+      "networks": ["app", "internet"],
+      "environment": [{"name": "DATA_PATH", "value": "/data"}],
+      "resources": {"idleMemoryMiB": 0, "expectedMemoryMiB": 64, "maxMemoryMiB": 256, "expectedDiskMiB": 0, "maxDiskMiB": 4096, "cpuCores": 0.25}
+    }
+  ],
+  "resources": {"idleMemoryMiB": 64, "expectedMemoryMiB": 192, "maxMemoryMiB": 768, "expectedDiskMiB": 64, "maxDiskMiB": 8192, "cpuCores": 0.75},
+  "dataDeclarations": [
+    {
+      "id": "feed-content",
+      "class": "content",
+      "description": "Feed subscriptions, stored articles, and per-user reading state.",
+      "purpose": "Provide household RSS and Atom reading with synchronized article state.",
+      "locations": [
+        {"kind": "managed-volume", "service": "freshrss", "volume": "data"},
+        {"kind": "managed-volume", "service": "refresh", "volume": "data"}
+      ],
+      "sensitivity": "sensitive",
+      "retention": "owner-configurable",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "account-settings",
+      "class": "account",
+      "description": "FreshRSS account records and instance or per-user settings.",
+      "purpose": "Authenticate readers and configure feed access and behavior.",
+      "locations": [
+        {"kind": "managed-volume", "service": "freshrss", "volume": "data"}
+      ],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ],
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data"
+}

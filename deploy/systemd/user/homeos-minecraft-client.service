@@ -1,0 +1,41 @@
+[Unit]
+Description=HomeOS Minecraft desktop client agent (user session)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=%h/.local/state/homeos/minecraft-client/worker.json
+ConditionPathExists=%h/.local/state/homeos/minecraft-client/worker.key
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/homeos/minecraft-client/current
+ExecStart=/usr/bin/node %h/.local/share/homeos/minecraft-client/current/dist/desktop-agent-cli.js run --state-dir %h/.local/state/homeos/minecraft-client
+Environment=XDG_STATE_HOME=%h/.local/state
+Environment=XDG_DATA_HOME=%h/.local/share
+Restart=on-failure
+RestartSec=15s
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=%h/.local/state/homeos/minecraft-client %h/.local/share/homeos/minecraft/instances
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=default.target

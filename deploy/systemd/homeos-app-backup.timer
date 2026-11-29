@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly scheduled backups for stopped HomeOS apps
+
+[Timer]
+OnCalendar=Sun *-*-* 02:00:00
+Persistent=true
+AccuracySec=1min
+Unit=homeos-app-backup-scheduled.service
+
+[Install]
+WantedBy=timers.target

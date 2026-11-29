@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "appId": "syncthing",
+  "publisher": "The Syncthing Project",
+  "source": "https://github.com/syncthing/syncthing",
+  "version": "2.1.7",
+  "license": "MPL-2.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "syncthing",
+      "image": "syncthing/syncthing@sha256:2b71da7c0d0a91a6ae5285ad079226fecc0a365d08b27720e1f7037b018f7546",
+      "capabilities": ["CHOWN", "KILL", "SETGID", "SETUID"],
+      "healthCheck": {
+        "command": ["curl", "-fkLsS", "-m", "2", "127.0.0.1:8384/rest/noauth/health"],
+        "intervalSeconds": 60,
+        "timeoutSeconds": 10,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "ports": [
+        {"containerPort": 8384, "protocol": "tcp", "exposure": "loopback", "web": true},
+        {"containerPort": 22000, "hostPort": 22000, "protocol": "tcp", "exposure": "lan"},
+        {"containerPort": 22000, "hostPort": 22000, "protocol": "udp", "exposure": "lan"}
+      ],
+      "storage": [{"name": "data", "containerPath": "/var/syncthing"}],
+      "networks": ["app", "lan", "internet"],
+      "resources": {"idleMemoryMiB": 96, "expectedMemoryMiB": 256, "maxMemoryMiB": 512, "expectedDiskMiB": 1024, "maxDiskMiB": 32768, "cpuCores": 1}
+    }
+  ],
+  "resources": {"idleMemoryMiB": 96, "expectedMemoryMiB": 256, "maxMemoryMiB": 512, "expectedDiskMiB": 1024, "maxDiskMiB": 32768, "cpuCores": 1},
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "synced-files",
+      "class": "content",
+      "description": "User-selected synchronized folder contents stored in Syncthing's persistent data volume.",
+      "purpose": "Synchronize files with configured devices.",
+      "locations": [{"kind": "managed-volume", "service": "syncthing", "volume": "data"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "device-identity",
+      "class": "configuration",
+      "description": "Syncthing configuration and cryptographic device identity material.",
+      "purpose": "Configure synchronization and authenticate this Syncthing device to peers.",
+      "locations": [{"kind": "managed-volume", "service": "syncthing", "volume": "data"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ]
+}

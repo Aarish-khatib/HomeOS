@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "appId": "uptime-kuma",
+  "publisher": "Uptime Kuma Project",
+  "source": "https://github.com/louislam/uptime-kuma",
+  "version": "2.5.11",
+  "license": "MIT",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "uptime-kuma",
+      "image": "louislam/uptime-kuma@sha256:d213a1d2b6a7d7c00afbcb936b53f585afea3e1620432b3a161b68bfffa13dac",
+      "user": "1000:1000",
+      "ports": [{"containerPort": 3001, "protocol": "tcp", "exposure": "loopback", "web": true}],
+      "storage": [{"name": "data", "containerPath": "/app/data"}],
+      "networks": ["app", "internet"],
+      "healthCheck": {"command": ["extra/healthcheck"], "intervalSeconds": 60, "timeoutSeconds": 30, "retries": 5, "startPeriodSeconds": 180},
+      "resources": {"idleMemoryMiB": 128, "expectedMemoryMiB": 256, "maxMemoryMiB": 512, "expectedDiskMiB": 512, "maxDiskMiB": 8192, "cpuCores": 1}
+    }
+  ],
+  "resources": {"idleMemoryMiB": 128, "expectedMemoryMiB": 256, "maxMemoryMiB": 512, "expectedDiskMiB": 512, "maxDiskMiB": 8192, "cpuCores": 1},
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "monitor-state",
+      "class": "operational",
+      "description": "Monitor definitions, notification settings, status pages, and locally retained availability history.",
+      "purpose": "Track household service availability and configure alerting.",
+      "locations": [{"kind": "managed-volume", "service": "uptime-kuma", "volume": "data"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homeos.local/schemas/app-manifest-v1.schema.json",
+  "title": "HomeOS app manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appId",
+    "publisher",
+    "source",
+    "version",
+    "license",
+    "architectures",
+    "services",
+    "resources",
+    "updatePolicy",
+    "removalPolicy"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "appId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$" },
+    "publisher": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "source": { "type": "string", "format": "uri", "maxLength": 2048 },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([.][0-9]+)?([+-][0-9A-Za-z.-]+)?$", "maxLength": 128 },
+    "license": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "architectures": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["amd64", "arm64"] }
+    },
+    "services": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/service" }
+    },
+    "dependencies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$" }
+    },
+    "resources": { "$ref": "#/$defs/resources" },
+    "updatePolicy": { "enum": ["manual", "security-only", "automatic"] },
+    "removalPolicy": { "enum": ["keep-data", "backup-then-delete"] },
+    "dataDeclarations": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/dataDeclaration" }
+    },
+    "volumeExports": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/volumeExport" }
+    }
+  },
+  "$defs": {
+    "dataDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "description", "purpose", "locations", "sensitivity", "retention", "export", "deletion"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 },
+        "class": { "enum": ["account", "configuration", "content", "operational", "derived"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "locations": { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "#/$defs/dataLocation" } },
+        "sensitivity": { "enum": ["ordinary", "sensitive", "secret"] },
+        "retention": { "enum": ["unspecified", "service-managed", "owner-configurable"] },
+        "export": { "enum": ["unspecified", "manual", "automated", "unsupported"] },
+        "deletion": { "enum": ["unspecified", "manual", "automated", "unsupported"] },
+        "externalProcessors": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
+      }
+    },
+    "volumeExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "volume", "subpath"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "volume": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "subpath": { "type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "maxLength": 256 }
+      }
+    },
+    "dataLocation": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "service", "volume"],
+          "properties": {
+            "kind": { "const": "managed-volume" },
+            "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 },
+            "volume": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "service", "secret"],
+          "properties": {
+            "kind": { "const": "app-secret" },
+            "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 },
+            "secret": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$", "maxLength": 128 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "service"],
+          "properties": {
+            "kind": { "const": "container-ephemeral" },
+            "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "provider"],
+          "properties": {
+            "kind": { "const": "external-provider" },
+            "provider": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        }
+      ]
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "image", "resources"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "image": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$", "maxLength": 512 },
+        "entrypoint": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+        },
+        "command": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "type": "string", "maxLength": 4096 }
+        },
+        "user": { "type": "string", "pattern": "^(0:0|[1-9][0-9]{0,9}(:[1-9][0-9]{0,9})?)$", "maxLength": 21 },
+        "startupUser": { "const": "0:0" },
+        "noInit": { "const": true },
+        "capabilities": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "enum": ["CHOWN", "KILL", "NET_BIND_SERVICE", "SETGID", "SETUID"] }
+        },
+        "healthCheck": { "$ref": "#/$defs/healthCheck" },
+        "ports": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "storage": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/storage" }
+        },
+        "sharedStorage": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/sharedStorage" }
+        },
+        "dependsOn": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/serviceDependency" }
+        },
+        "networks": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["app", "lan", "internet"] }
+        },
+        "secrets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$" }
+        },
+        "environment": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/environmentVariable" }
+        },
+        "tmpfsProfiles": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 2,
+          "items": { "enum": ["paperless-s6-run", "postgresql-socket", "kavita-preserve-tmp"] }
+        },
+        "configFiles": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/configFile" }
+        },
+        "homeOSIdentity": { "type": "boolean" },
+        "resources": { "$ref": "#/$defs/resources" }
+      }
+    },
+    "environmentVariable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$", "maxLength": 128 },
+        "value": { "type": "string", "maxLength": 4096 }
+      }
+    },
+    "configFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "containerPath", "content"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$", "maxLength": 31 },
+        "containerPath": { "type": "string", "pattern": "^(/etc/homeos/.+|/home/[^/]+/config\\.yaml)$", "maxLength": 1024 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 32768 }
+      }
+    },
+    "healthCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "intervalSeconds", "timeoutSeconds", "retries", "startPeriodSeconds"],
+      "properties": {
+        "command": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "type": "string", "minLength": 1, "maxLength": 4096 } },
+        "intervalSeconds": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 120 },
+        "retries": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "startPeriodSeconds": { "type": "integer", "minimum": 0, "maximum": 600 }
+      }
+    },
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["containerPort", "protocol", "exposure"],
+      "properties": {
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "hostPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "protocol": { "enum": ["tcp", "udp"] },
+        "exposure": { "enum": ["loopback", "lan"] },
+        "web": { "type": "boolean" }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "containerPath"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "containerPath": { "type": "string", "pattern": "^/(cache|config|data|workspace|app/data|metadata|srv|music|library|kavita/config|var/syncthing|var/lib/[a-z0-9._-]+|var/opt/[a-z0-9._-]+|home/[a-z0-9._-]+|usr/src/paperless/(data|media|consume|export))(/[^/]+)*$", "maxLength": 1024 },
+        "subpath": { "type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "maxLength": 256 },
+        "readOnly": { "type": "boolean" }
+      }
+    },
+    "sharedStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "containerPath", "sourceApp", "sourceExport", "sourceVolume", "sourceSubpath"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "containerPath": { "type": "string", "pattern": "^/(cache|config|data|workspace|app/data|metadata|srv|music|library|kavita/config|var/syncthing|var/lib/[a-z0-9._-]+|var/opt/[a-z0-9._-]+|home/[a-z0-9._-]+|usr/src/paperless/(data|media|consume|export))(/[^/]+)*$", "maxLength": 1024 },
+        "sourceApp": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$" },
+        "sourceExport": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "sourceVolume": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "sourceSubpath": { "type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "maxLength": 256 }
+      }
+    },
+    "serviceDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "condition"],
+      "properties": {
+        "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" },
+        "condition": { "enum": ["service_started", "service_healthy"] }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["idleMemoryMiB", "expectedMemoryMiB", "maxMemoryMiB", "expectedDiskMiB", "maxDiskMiB", "cpuCores"],
+      "properties": {
+        "idleMemoryMiB": { "type": "integer", "minimum": 0, "maximum": 262144 },
+        "expectedMemoryMiB": { "type": "integer", "minimum": 1, "maximum": 262144 },
+        "maxMemoryMiB": { "type": "integer", "minimum": 1, "maximum": 262144 },
+        "expectedDiskMiB": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+        "maxDiskMiB": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+        "cpuCores": { "type": "number", "exclusiveMinimum": 0, "maximum": 256 }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+[Unit]
+Description=HomeOS control service
+Requires=homeos-host.service
+After=homeos-host.service
+
+[Service]
+Type=simple
+User=homeos
+Group=homeos
+SupplementaryGroups=homeos-mc-place-sign
+ExecStartPre=+/usr/lib/homeos/homeos-db-backup --mode recover-live
+ExecStart=/usr/lib/homeos/homeosd
+Restart=on-failure
+RestartSec=3s
+UMask=0027
+EnvironmentFile=-/etc/homeos/homeos.env
+Environment=HOMEOS_API_BIND=127.0.0.1:8780
+Environment=HOMEOS_STATE_DIR=/var/lib/homeos
+Environment=HOMEOS_CATALOG_KEYS_DIR=/etc/homeos/catalog-keys
+Environment=HOMEOS_CATALOG_CACHE_DIR=/var/lib/homeos/catalog
+Environment=HOMEOS_PROJECT_ROOT=/var/lib/homeos-projects
+Environment=HOMEOS_SOCKET_PATH=/run/homeos/host.sock
+Environment=HOMEOS_LOG_LEVEL=info
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/homeos
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "appId": "audiobookshelf",
+  "publisher": "Audiobookshelf Project community integration",
+  "source": "https://github.com/advplyr/audiobookshelf",
+  "version": "2.37.2",
+  "license": "GPL-3.0",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "storage-init",
+      "image": "ghcr.io/advplyr/audiobookshelf@sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa",
+      "entrypoint": ["/bin/sh", "-ec"],
+      "command": ["chown 1000:1000 /config /metadata && exec sleep 2147483647"],
+      "user": "0:0",
+      "capabilities": ["CHOWN"],
+      "healthCheck": {
+        "command": ["sh", "-ec", "test \"$(stat -c '%u:%g' /config)\" = '1000:1000' && test \"$(stat -c '%u:%g' /metadata)\" = '1000:1000'"],
+        "intervalSeconds": 5,
+        "timeoutSeconds": 3,
+        "retries": 3,
+        "startPeriodSeconds": 0
+      },
+      "storage": [
+        {"name": "config", "containerPath": "/config"},
+        {"name": "metadata", "containerPath": "/metadata"}
+      ],
+      "networks": ["app"],
+      "resources": {
+        "idleMemoryMiB": 0,
+        "expectedMemoryMiB": 16,
+        "maxMemoryMiB": 64,
+        "expectedDiskMiB": 0,
+        "maxDiskMiB": 1,
+        "cpuCores": 0.1
+      }
+    },
+    {
+      "name": "audiobookshelf",
+      "image": "ghcr.io/advplyr/audiobookshelf@sha256:b897c33f05972fb1bf484f7487bc878fa91ec8691335c1db6e2929c3a7658efa",
+      "user": "1000:1000",
+      "dependsOn": [
+        {"service": "storage-init", "condition": "service_healthy"}
+      ],
+      "healthCheck": {
+        "command": ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1/ping"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 30
+      },
+      "ports": [
+        {"containerPort": 80, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "config", "containerPath": "/config"},
+        {"name": "metadata", "containerPath": "/metadata"}
+      ],
+      "sharedStorage": [
+        {
+          "name": "media",
+          "containerPath": "/data/library",
+          "sourceApp": "syncthing-files",
+          "sourceExport": "media",
+          "sourceVolume": "data",
+          "sourceSubpath": "Sync"
+        }
+      ],
+      "networks": ["app"],
+      "environment": [
+        {"name": "TZ", "value": "UTC"}
+      ],
+      "resources": {
+        "idleMemoryMiB": 128,
+        "expectedMemoryMiB": 384,
+        "maxMemoryMiB": 1024,
+        "expectedDiskMiB": 256,
+        "maxDiskMiB": 8192,
+        "cpuCores": 1
+      }
+    }
+  ],
+  "dependencies": ["syncthing-files"],
+  "resources": {
+    "idleMemoryMiB": 128,
+    "expectedMemoryMiB": 400,
+    "maxMemoryMiB": 1088,
+    "expectedDiskMiB": 256,
+    "maxDiskMiB": 8193,
+    "cpuCores": 1.1
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "server-account-state",
+      "class": "account",
+      "description": "Audiobookshelf's SQLite database, user accounts, library definitions, settings, and playback state in the config volume.",
+      "purpose": "Authenticate household listeners and maintain the server's catalog and progress state.",
+      "locations": [{"kind": "managed-volume", "service": "audiobookshelf", "volume": "config"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "manual",
+      "deletion": "manual"
+    },
+    {
+      "id": "generated-metadata",
+      "class": "derived",
+      "description": "Audiobookshelf's covers, author images, stream cache, downloads, logs, and server backup files in the metadata volume.",
+      "purpose": "Cache metadata and temporary or generated server files for the local media library.",
+      "locations": [{"kind": "managed-volume", "service": "audiobookshelf", "volume": "metadata"}],
+      "sensitivity": "sensitive",
+      "retention": "service-managed",
+      "export": "manual",
+      "deletion": "manual"
+    }
+  ]
+}

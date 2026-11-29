@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "appId": "homebox",
+  "publisher": "HomeOS Project community integration",
+  "source": "https://github.com/sysadminsmedia/homebox",
+  "version": "0.27.1",
+  "license": "AGPL-3.0-only",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "homebox",
+      "image": "ghcr.io/sysadminsmedia/homebox@sha256:6bb4472e91d3084d292ce654772e26df765d01aa0d38aa7077a7bb07b7d44ac7",
+      "user": "65532:65532",
+      "entrypoint": ["/bin/sh", "-ec"],
+      "command": ["pepper=\"$(cat /run/secrets/api-key-pepper)\"\ntest \"${#pepper}\" -ge 32\nexport HBOX_AUTH_API_KEY_PEPPER=\"$pepper\"\nunset pepper\nexec /app/api /data/config.yml"],
+      "secrets": ["api-key-pepper"],
+      "healthCheck": {
+        "command": ["wget", "--no-verbose", "--tries=1", "-O", "-", "http://localhost:7745/api/v1/status"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 15
+      },
+      "ports": [
+        {"containerPort": 7745, "protocol": "tcp", "exposure": "loopback", "web": true}
+      ],
+      "storage": [
+        {"name": "data", "containerPath": "/data"}
+      ],
+      "environment": [
+        {"name": "HBOX_OPTIONS_ALLOW_ANALYTICS", "value": "false"}
+      ],
+      "networks": ["app"],
+      "resources": {
+        "idleMemoryMiB": 128,
+        "expectedMemoryMiB": 256,
+        "maxMemoryMiB": 768,
+        "expectedDiskMiB": 512,
+        "maxDiskMiB": 8192,
+        "cpuCores": 1
+      }
+    }
+  ],
+  "dependencies": [],
+  "resources": {
+    "idleMemoryMiB": 128,
+    "expectedMemoryMiB": 256,
+    "maxMemoryMiB": 768,
+    "expectedDiskMiB": 512,
+    "maxDiskMiB": 8192,
+    "cpuCores": 1
+  },
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data",
+  "dataDeclarations": [
+    {
+      "id": "inventory-records",
+      "class": "content",
+      "description": "Household inventory records and locally stored item attachments.",
+      "purpose": "Record and organize household possessions.",
+      "locations": [{"kind": "managed-volume", "service": "homebox", "volume": "data"}],
+      "sensitivity": "sensitive",
+      "retention": "unspecified",
+      "export": "unspecified",
+      "deletion": "unspecified"
+    },
+    {
+      "id": "api-key-pepper",
+      "class": "configuration",
+      "description": "Stable pepper used by Homebox to protect API keys.",
+      "purpose": "Secure authentication tokens accepted by Homebox.",
+      "locations": [{"kind": "app-secret", "service": "homebox", "secret": "api-key-pepper"}],
+      "sensitivity": "secret",
+      "retention": "unspecified",
+      "export": "unsupported",
+      "deletion": "manual"
+    }
+  ]
+}

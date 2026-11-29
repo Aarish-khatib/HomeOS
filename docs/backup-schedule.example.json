@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "backupRoot": "/mnt/homeos-backups",
+  "recipientFile": "/etc/homeos/backup-recipients.txt",
+  "appIds": ["minecraft"],
+  "retainPerApp": 12
+}

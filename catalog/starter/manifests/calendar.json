@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "appId": "calendar",
+  "publisher": "Radicale Project",
+  "source": "https://github.com/Kozea/Radicale",
+  "version": "3.9.2",
+  "license": "GPL-3.0-or-later",
+  "architectures": ["amd64", "arm64"],
+  "services": [
+    {
+      "name": "radicale",
+      "image": "ghcr.io/kozea/radicale@sha256:c74545ef669a3166646ec13438a31b5d0bfff198d8ba7ecd214c0a5f40f03fb4",
+      "user": "1000:1000",
+      "command": ["--config", "/etc/homeos/radicale/config", "--hosts", "0.0.0.0:5232,[::]:5232"],
+      "healthCheck": {
+        "command": ["/app/bin/python", "-c", "import http.client; c=http.client.HTTPConnection('127.0.0.1',5232,timeout=3); c.request('GET','/'); r=c.getresponse(); raise SystemExit(0 if r.status < 500 else 1)"],
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 60
+      },
+      "ports": [{"containerPort": 5232, "protocol": "tcp", "exposure": "loopback", "web": true}],
+      "storage": [{"name": "calendar-data", "containerPath": "/var/lib/radicale"}],
+      "networks": ["app"],
+      "configFiles": [{
+        "name": "radicale-config",
+        "containerPath": "/etc/homeos/radicale/config",
+        "content": "[server]\nhosts = 0.0.0.0:5232,[::]:5232\nscript_name = /dav\nmax_connections = 16\nmax_content_length = 12500000\nmax_resource_size = 10000000\ntimeout = 30\n\n[auth]\ntype = http_remote_user\ndelay = 1\n\n[storage]\nfilesystem_folder = /var/lib/radicale/collections\nfolder_umask = 0077\n\n[web]\ntype = none\n\n[rights]\ntype = authenticated\n\n[logging]\nlevel = critical\nbacktrace_on_debug = False\nrequest_header_on_debug = False\nrequest_content_on_debug = False\nresponse_content_on_debug = False\n"
+      }],
+      "resources": {"idleMemoryMiB": 32, "expectedMemoryMiB": 64, "maxMemoryMiB": 256, "expectedDiskMiB": 32, "maxDiskMiB": 8192, "cpuCores": 0.5}
+    }
+  ],
+  "resources": {"idleMemoryMiB": 32, "expectedMemoryMiB": 64, "maxMemoryMiB": 256, "expectedDiskMiB": 32, "maxDiskMiB": 8192, "cpuCores": 0.5},
+  "dataDeclarations": [{
+    "id": "calendar-and-contact-data",
+    "class": "content",
+    "description": "Calendar events, address books, synchronization metadata, and account-owned collection data.",
+    "purpose": "Provide private CalDAV and CardDAV synchronization for household accounts.",
+    "locations": [{"kind": "managed-volume", "service": "radicale", "volume": "calendar-data"}],
+    "sensitivity": "sensitive",
+    "retention": "unspecified",
+    "export": "manual",
+    "deletion": "manual"
+  }],
+  "updatePolicy": "manual",
+  "removalPolicy": "keep-data"
+}

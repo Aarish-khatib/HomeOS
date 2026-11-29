@@ -1,0 +1,43 @@
+[Unit]
+Description=HomeOS enrolled worker heartbeat
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/homeos-worker/worker.json
+ConditionPathExists=/var/lib/homeos-worker/worker.key
+
+[Service]
+Type=simple
+User=homeos-worker
+Group=homeos-worker
+ExecStart=/usr/lib/homeos/homeos-worker run
+Nice=10
+CPUWeight=20
+IOWeight=20
+Restart=on-failure
+RestartSec=15s
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+SystemCallArchitectures=native
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/homeos-worker
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
